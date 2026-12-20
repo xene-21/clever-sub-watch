@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth, AuthRequest } from '../middleware/auth';
+import { AuthRequest, extractAuthToken, verifySessionToken } from '../middleware/auth';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma';
@@ -53,6 +53,7 @@ router.post('/signup', async (req, res) => {
 
     res.status(201).json({
       message: 'User created successfully',
+      token,
       user: { id: user.id, name: user.name, email: user.email }
     });
   } catch (error) {
@@ -96,6 +97,7 @@ router.post('/login', async (req, res) => {
 
     res.json({
       message: 'Logged in successfully',
+      token,
       user: { id: user.id, name: user.name, email: user.email }
     });
   } catch (error) {
@@ -118,12 +120,12 @@ router.post('/logout', (req, res) => {
 // Delete account — permanently removes the user and all associated data via cascade
 router.delete('/account', async (req: AuthRequest, res) => {
   try {
-    const token = req.cookies?.token;
+    const token = extractAuthToken(req);
     if (!token) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+    const decoded = verifySessionToken(token);
 
     const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
     if (!user) {
@@ -151,12 +153,12 @@ router.delete('/account', async (req: AuthRequest, res) => {
 // Update current user profile (name, email, password)
 router.patch('/me', async (req: AuthRequest, res) => {
   try {
-    const token = req.cookies?.token;
+    const token = extractAuthToken(req);
     if (!token) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+    const decoded = verifySessionToken(token);
     const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
@@ -213,12 +215,12 @@ router.patch('/me', async (req: AuthRequest, res) => {
 // Get current user (me)
 router.get('/me', async (req: AuthRequest, res) => {
   try {
-    const token = req.cookies?.token;
+    const token = extractAuthToken(req);
     if (!token) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+    const decoded = verifySessionToken(token);
     const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
 
     if (!user) {

@@ -50,39 +50,181 @@ function createOAuthClient() {
   );
 }
 
-// 1. Get Auth URL (Called by frontend Connect Bank page)
+const ALLOWED_CUSTOM_PROTOCOLS = new Set(['subpilot:', 'subpilotf:', 'exp:', 'exps:']);
+
+function isAllowedRedirectUri(raw: string): boolean {
+  if (!raw || raw.length > 512) return false;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.username || parsed.password) return false;
+    const protocol = parsed.protocol.toLowerCase();
+
+    if (ALLOWED_CUSTOM_PROTOCOLS.has(protocol)) {
+      return true;
+    }
+    if (protocol === 'https:') {
+      return parsed.origin === LIVE_SITE || parsed.origin === frontendUrl();
+    }
+    if (protocol === 'http:') {
+      return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function appendQueryParams(baseUrl: string, params: Record<string, string>): string {
+  const query = new URLSearchParams(params).toString();
+  if (!query) return baseUrl;
+  const hashIndex = baseUrl.indexOf('#');
+  const withoutHash = hashIndex === -1 ? baseUrl : baseUrl.slice(0, hashIndex);
+  const hash = hashIndex === -1 ? '' : baseUrl.slice(hashIndex);
+  const separator = withoutHash.includes('?') ? '&' : '?';
+  return `${withoutHash}${separator}${query}${hash}`;
+}
+
+interface GmailConnectState {
+  userId: string;
+  redirectUri?: string;
+}
+
+function resolveGmailConnectState(passedState: string): GmailConnectState {
+  try {
+    const decoded = jwt.verify(passedState, JWT_SECRET) as {
+      kind?: unknown;
+      userId?: unknown;
+      redirectUri?: unknown;
+    };
+    if (decoded?.kind === 'gmail_connect' && typeof decoded.userId === 'string') {
+      const safeRedirect =
+        typeof decoded.redirectUri === 'string' && isAllowedRedirectUri(decoded.redirectUri)
+          ? decoded.redirectUri
+          : undefined;
+      return { userId: decoded.userId, redirectUri: safeRedirect };
+    }
+  } catch {
+    // Web flow uses raw userId as state
+  }
+  return { userId: passedState };
+}
+
+interface GoogleLoginState {
+  isLogin: boolean;
+  redirectUri?: string;
+}
+
+function resolveGoogleLoginState(passedState: string): GoogleLoginState {
+  if (passedState === 'login') {
+    return { isLogin: true };
+  }
+  try {
+    const decoded = jwt.verify(passedState, JWT_SECRET) as {
+      kind?: unknown;
+      redirectUri?: unknown;
+    };
+    if (decoded?.kind === 'google_login') {
+      const safeRedirect =
+        typeof decoded.redirectUri === 'string' && isAllowedRedirectUri(decoded.redirectUri)
+          ? decoded.redirectUri
+          : undefined;
+      return { isLogin: true, redirectUri: safeRedirect };
+    }
+  } catch {
+    // Not a signed login state
+  }
+  return { isLogin: false };
+}
+
+// 1. Get Auth URL (Called by frontend Connect Bank page & mobile app)
 router.get('/url', requireAuth, (req: any, res) => {
   if (!googleConfigured()) {
     return res.status(500).json({ error: 'Google sign-in is not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server/.env.' });
   }
+
+  const rawRedirectUri =
+    typeof req.query.redirectUri === 'string' ? req.query.redirectUri.trim() : '';
+
+  if (rawRedirectUri && !isAllowedRedirectUri(rawRedirectUri)) {
+    return res.status(400).json({ error: 'Invalid redirect URI.' });
+  }
+
+  const state = rawRedirectUri
+    ? jwt.sign(
+        { kind: 'gmail_connect', userId: req.userId, redirectUri: rawRedirectUri },
+        JWT_SECRET,
+        { expiresIn: '15m' }
+      )
+    : req.userId;
+
   const url = createOAuthClient().generateAuthUrl({
     access_type: 'offline',
     scope: GMAIL_SCOPES,
     include_granted_scopes: true,
     prompt: 'consent',
-    state: req.userId
+    state,
   });
   res.json({ url });
 });
 
-// 1b. Get Auth URL for Login/Signup (Called by frontend Login page)
+// 1b. Get Auth URL for Login/Signup (Called by web Login/Signup & mobile app)
 router.get('/login-url', (req, res) => {
   if (!googleConfigured()) {
     return res.status(500).json({ error: 'Google sign-in is not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server/.env.' });
   }
+
+  const rawRedirectUri =
+    typeof req.query.redirectUri === 'string' ? req.query.redirectUri.trim() : '';
+
+  if (rawRedirectUri && !isAllowedRedirectUri(rawRedirectUri)) {
+    return res.status(400).json({ error: 'Invalid redirect URI.' });
+  }
+
+  const state = rawRedirectUri
+    ? jwt.sign(
+        { kind: 'google_login', redirectUri: rawRedirectUri },
+        JWT_SECRET,
+        { expiresIn: '15m' }
+      )
+    : 'login';
+
   const url = createOAuthClient().generateAuthUrl({
     access_type: 'offline',
     scope: LOGIN_SCOPES,
     prompt: 'select_account',
-    state: 'login'
+    state,
   });
   res.json({ url });
 });
 
 // 2. OAuth Callback
 router.get('/callback', async (req, res) => {
-  const { code, state } = req.query;
-  const passedState = state as string;
+  const { code, state, error: oauthError } = req.query;
+  const passedState = typeof state === 'string' ? state : '';
+  const pendingLoginState = passedState
+    ? resolveGoogleLoginState(passedState)
+    : { isLogin: false };
+  const pendingConnectState =
+    passedState && !pendingLoginState.isLogin ? resolveGmailConnectState(passedState) : null;
+
+  if (oauthError) {
+    if (pendingLoginState.isLogin && pendingLoginState.redirectUri) {
+      return res.redirect(
+        appendQueryParams(pendingLoginState.redirectUri, {
+          auth: 'error',
+          error: String(oauthError),
+        })
+      );
+    }
+    if (pendingConnectState?.redirectUri) {
+      return res.redirect(
+        appendQueryParams(pendingConnectState.redirectUri, {
+          gmail: 'error',
+          error: String(oauthError),
+        })
+      );
+    }
+  }
 
   if (!code || !passedState) {
     return res.status(400).send('Missing code or state');
@@ -99,9 +241,18 @@ router.get('/callback', async (req, res) => {
 
     const appUrl = frontendUrl();
 
-    if (passedState === 'login') {
+    if (pendingLoginState.isLogin) {
       // --- LOGIN / SIGNUP FLOW ---
-      const email = userInfo.data.email!;
+      const email = userInfo.data.email;
+      if (!email) {
+        if (pendingLoginState.redirectUri) {
+          return res.redirect(
+            appendQueryParams(pendingLoginState.redirectUri, { auth: 'error' })
+          );
+        }
+        return res.status(400).send('Google account did not return an email address');
+      }
+
       let user = await prisma.user.findUnique({ where: { email } });
 
       if (!user) {
@@ -128,7 +279,19 @@ router.get('/callback', async (req, res) => {
         });
       }
 
-      // Log them in
+      if (pendingLoginState.redirectUri) {
+        // Redirect with a short-lived single-purpose code so the mobile app swaps it for a Bearer JWT
+        const exchangeCode = jwt.sign(
+          { kind: 'mobile_auth_exchange', userId: user.id },
+          JWT_SECRET,
+          { expiresIn: '2m' }
+        );
+        return res.redirect(
+          appendQueryParams(pendingLoginState.redirectUri, { code: exchangeCode })
+        );
+      }
+
+      // Log web users in via cookie
       const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
       res.cookie('token', token, {
         httpOnly: true,
@@ -140,7 +303,7 @@ router.get('/callback', async (req, res) => {
       return res.redirect(`${appUrl}/dashboard`);
     } else {
       // --- CONNECT GMAIL TO EXISTING ACCOUNT FLOW ---
-      const userId = passedState;
+      const { userId, redirectUri } = resolveGmailConnectState(passedState);
       await prisma.user.update({
         where: { id: userId },
         data: {
@@ -149,11 +312,60 @@ router.get('/callback', async (req, res) => {
           googleEmail: userInfo.data.email
         }
       });
-      return res.redirect(`${appUrl}/dashboard/connect?gmail=success`);
+      const targetUrl = redirectUri
+        ? appendQueryParams(redirectUri, { gmail: 'success' })
+        : `${appUrl}/dashboard/connect?gmail=success`;
+      return res.redirect(targetUrl);
     }
   } catch (error) {
     console.error('Google OAuth callback error:', error);
+    if (pendingLoginState.isLogin && pendingLoginState.redirectUri) {
+      return res.redirect(
+        appendQueryParams(pendingLoginState.redirectUri, { auth: 'error' })
+      );
+    }
+    if (pendingConnectState?.redirectUri) {
+      return res.redirect(
+        appendQueryParams(pendingConnectState.redirectUri, { gmail: 'error' })
+      );
+    }
     res.status(500).send('Authentication failed');
+  }
+});
+
+// 2b. Exchange short-lived mobile auth code for Bearer token & user profile
+router.post('/exchange', async (req, res) => {
+  const code = typeof req.body?.code === 'string' ? req.body.code : '';
+  if (!code) {
+    return res.status(400).json({ error: 'Missing auth exchange code' });
+  }
+
+  try {
+    const decoded = jwt.verify(code, JWT_SECRET) as { kind?: unknown; userId?: unknown };
+    if (decoded?.kind !== 'mobile_auth_exchange' || typeof decoded.userId !== 'string') {
+      return res.status(401).json({ error: 'Invalid auth exchange code' });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
+    const isProd = process.env.NODE_ENV === 'production';
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.json({
+      token,
+      user: { id: user.id, name: user.name, email: user.email },
+    });
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired auth exchange code' });
   }
 });
 
