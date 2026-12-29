@@ -23,11 +23,13 @@ import QuilttCallback from "./pages/QuilttCallback";
 const queryClient = new QueryClient();
 
 import DashboardLayout from "./components/dashboard/DashboardLayout";
+import { StartupSplash } from "./components/StartupSplash";
 
 const App = () => (
   <QuilttProvider>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <StartupSplash />
         <Toaster />
         <Sonner />
         <BrowserRouter>
