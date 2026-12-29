@@ -77,9 +77,23 @@
     @apply border-border;
   }
 
+  html {
+    scrollbar-color: hsl(215 20% 55% / 0.5) transparent;
+    scrollbar-width: thin;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-family: 'Inter', system-ui, sans-serif;
+    overflow-x: clip;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button, a, [role="button"] {
+    touch-action: manipulation;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -94,12 +108,6 @@
   }
   input[type='number'] {
     -moz-appearance: textfield;
-  }
-
-  /* Subpilot Custom Scrollbar (Firefox) */
-  html {
-    scrollbar-color: hsl(215 20% 55% / 0.5) transparent;
-    scrollbar-width: thin;
   }
 
   /* Subpilot Custom Scrollbar (Chrome, Safari, Edge) */
@@ -125,8 +133,8 @@
 
 @layer components {
   .glass-card {
-    @apply bg-card/60 backdrop-blur-xl border border-border/50 rounded-xl;
-    box-shadow: var(--shadow-card);
+    @apply bg-card/65 backdrop-blur-xl border border-white/[0.08] rounded-2xl;
+    box-shadow: inset 0 1px 0 0 hsl(0 0% 100% / 0.05), var(--shadow-card);
   }
 
   .glass-card-hover {
@@ -207,5 +215,17 @@
   .no-scrollbar {
     -ms-overflow-style: none;  /* IE and Edge */
     scrollbar-width: none;  /* Firefox */
+  }
+
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .mobile-bottom-clearance {
+    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
 }

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Sparkles, ArrowLeft, CheckCircle2, AlertCircle, Smartphone } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, AlertCircle, Smartphone } from 'lucide-react';
+import { SubpilotLogo } from '@/components/SubpilotLogo';
 import { Button } from '@/components/ui/button';
 
 const MOBILE_CALLBACK_BASE = 'subpilot://quiltt-callback';
@@ -24,8 +25,8 @@ export default function QuilttCallback() {
       <header className="border-b border-white/6 py-4 px-4 sm:px-6">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-primary to-primary/40 text-primary-foreground group-hover:shadow-glow transition-all">
-              <Sparkles className="w-4 h-4" />
+            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-[#0B111E] border border-primary/30 group-hover:shadow-glow transition-all">
+              <SubpilotLogo variant="gold" className="w-5 h-5" />
             </div>
             <span className="font-display font-medium tracking-tight text-sm">SubPilot</span>
           </Link>

@@ -175,17 +175,17 @@ const SubscriptionsPage = () => {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-8"
+          className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-6 sm:mb-8"
         >
           <div>
-            <h1 className="font-display text-3xl font-bold mb-2">Subscriptions</h1>
-            <p className="text-muted-foreground">Manage all your active and paused subscriptions.</p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold mb-1 sm:mb-2">Subscriptions</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">Manage all your active and paused subscriptions.</p>
           </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
             {subscriptions.length > 0 && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="outline" className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive">
+                  <Button variant="outline" className="flex-1 sm:flex-initial gap-2 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive h-10">
                     <Trash2 className="w-4 h-4" />
                     Delete All
                   </Button>
@@ -210,7 +210,7 @@ const SubscriptionsPage = () => {
               </AlertDialog>
             )}
             <AddSubscriptionForm>
-              <Button className="w-full sm:w-auto">
+              <Button className="flex-1 sm:flex-initial h-10">
                 <Plus className="w-4 h-4 mr-2" />
                 Add Subscription
               </Button>
@@ -227,35 +227,83 @@ const SubscriptionsPage = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="glass-card p-6"
+            className="md:glass-card md:p-6"
           >
             {/* Search and Filters */}
-            <div className="flex flex-col sm:flex-row items-center gap-4 mb-6">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
               <div className="relative flex-1 w-full">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
                   placeholder="Search subscriptions..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 bg-secondary/50 border-border/50"
+                  className="pl-9 h-10 bg-secondary/50 border-white/10"
                 />
               </div>
-              <div className="w-full sm:w-[180px]">
+              <div className="hidden sm:block sm:w-[180px]">
                 <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger className="bg-secondary/50 border-border/50">
+                  <SelectTrigger className="bg-secondary/50 border-white/10">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Statuses</SelectItem>
                     <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="suggested">Needs Review</SelectItem>
                     <SelectItem value="paused">Paused</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
 
+            {/* Mobile Filter Chips & Sort Control (Copilot / Linear mobile pattern) */}
+            <div className="flex md:hidden items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {[
+                  { key: 'all', label: 'All' },
+                  { key: 'active', label: 'Active' },
+                  { key: 'suggested', label: 'Review' },
+                  { key: 'paused', label: 'Paused' },
+                ].map((chip) => {
+                  const active = filterStatus === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={() => setFilterStatus(chip.key)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all border ${
+                        active
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-white/[0.04] border-white/10 text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <Select
+                value={`${sortBy}:${sortOrder}`}
+                onValueChange={(val) => {
+                  const [col, ord] = val.split(':') as [typeof sortBy, typeof sortOrder];
+                  setSortBy(col);
+                  setSortOrder(ord);
+                }}
+              >
+                <SelectTrigger className="w-[138px] h-8 text-xs bg-white/[0.04] border-white/10 rounded-full px-3 shrink-0">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="amount:desc">Highest Price</SelectItem>
+                  <SelectItem value="amount:asc">Lowest Price</SelectItem>
+                  <SelectItem value="nextBillingDate:asc">Next Billing</SelectItem>
+                  <SelectItem value="merchant:asc">Name (A–Z)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             {/* Mobile Cards View */}
-            <div className="grid grid-cols-1 gap-4 md:hidden mb-6">
+            <div className="grid grid-cols-1 gap-3 md:hidden mb-6">
               {filteredSubscriptions.length === 0 ? (
                 <div className="flex flex-col items-center justify-center p-8 text-center glass-card border-dashed">
                   <div className="w-12 h-12 rounded-full bg-secondary/50 flex items-center justify-center mb-4">
@@ -271,52 +319,65 @@ const SubscriptionsPage = () => {
                 </div>
               ) : (
                 filteredSubscriptions.map((sub) => (
-                  <div key={sub.id} className="glass-card p-4 flex flex-col gap-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(`/dashboard/subscriptions/${sub.id}`)}>
+                  <div
+                    key={sub.id}
+                    onClick={() => navigate(`/dashboard/subscriptions/${sub.id}`)}
+                    className="glass-card p-3.5 flex flex-col gap-3 relative overflow-hidden cursor-pointer active:scale-[0.99] transition-transform"
+                  >
+                    {sub.status === 'active' && (
+                      <div className="absolute left-0 top-3.5 bottom-3.5 w-0.5 rounded-full bg-success" />
+                    )}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         <BrandLogo logo={sub.logo} color={sub.color} size="md" />
-                        <div>
-                          <h3 className="font-semibold text-base">{sub.merchant}</h3>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <p className="text-xs text-muted-foreground">{sub.category}</p>
+                        <div className="min-w-0">
+                          <h3 className="font-semibold text-sm sm:text-base truncate">{sub.merchant}</h3>
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <p className="text-xs text-muted-foreground truncate">{sub.category}</p>
                             <SourceBadge source={sub.detectionSource} />
                           </div>
                         </div>
                       </div>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0 -mr-2">
-                            <span className="sr-only">Open menu</span>
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleToggleStatus(sub)}>
-                            {sub.status === 'active' ? (
-                              <><PauseCircle className="mr-2 h-4 w-4" /><span>Pause</span></>
-                            ) : (
-                              <><PlayCircle className="mr-2 h-4 w-4" /><span>Resume</span></>
-                            )}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => handleDelete(sub.id)}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            <span>Delete</span>
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0 -mr-1">
+                              <span className="sr-only">Open menu</span>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="rounded-xl border-white/10 bg-[#0b111e]/95 backdrop-blur-xl">
+                            <DropdownMenuItem onClick={() => handleToggleStatus(sub)}>
+                              {sub.status === 'active' ? (
+                                <><PauseCircle className="mr-2 h-4 w-4" /><span>Pause</span></>
+                              ) : (
+                                <><PlayCircle className="mr-2 h-4 w-4" /><span>{sub.status === 'suggested' ? 'Confirm' : 'Resume'}</span></>
+                              )}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onClick={() => handleDelete(sub.id)}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              <span>Delete</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </div>
-                    
-                    <div className="grid grid-cols-2 gap-4 pt-3 border-t border-border/50">
+
+                    <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-white/[0.06]">
                       <div>
-                        <p className="text-[11px] text-muted-foreground mb-0.5 uppercase tracking-wider font-medium">Price / {sub.frequency}</p>
-                        <p className="font-semibold text-sm">${sub.amount.toFixed(2)}</p>
+                        <p className="text-[10px] text-muted-foreground mb-0.5 uppercase tracking-wider font-medium">
+                          Price / {sub.frequency}
+                        </p>
+                        <p className="font-mono tabular-nums font-semibold text-sm">${sub.amount.toFixed(2)}</p>
                       </div>
                       <div>
-                        <p className="text-[11px] text-muted-foreground mb-0.5 uppercase tracking-wider font-medium">Status & Next Bill</p>
+                        <p className="text-[10px] text-muted-foreground mb-0.5 uppercase tracking-wider font-medium">
+                          Status & Next Bill
+                        </p>
                         <div className="flex items-center gap-2">
                           <Badge
                             variant="outline"
@@ -448,7 +509,7 @@ const SubscriptionsPage = () => {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleToggleStatus(sub)}>
+                                  <DropdownMenuItem onClick={() => handleToggleStatus(sub)}>
                                 {sub.status === 'active' ? (
                                   <>
                                     <PauseCircle className="mr-2 h-4 w-4" />
@@ -457,7 +518,7 @@ const SubscriptionsPage = () => {
                                 ) : (
                                   <>
                                     <PlayCircle className="mr-2 h-4 w-4" />
-                                    <span>Resume</span>
+                                    <span>{sub.status === 'suggested' ? 'Confirm' : 'Resume'}</span>
                                   </>
                                 )}
                               </DropdownMenuItem>

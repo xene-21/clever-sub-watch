@@ -2,17 +2,17 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Sparkles, 
-  LayoutDashboard, 
-  CreditCard, 
-  BrainCircuit, 
-  Link2, 
-  Settings, 
+import {
+  LayoutDashboard,
+  CreditCard,
+  BrainCircuit,
+  Link2,
+  Settings,
   LogOut,
   ChevronLeft,
   ChevronDown
 } from 'lucide-react';
+import { SubpilotLogo } from '@/components/SubpilotLogo';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import {
@@ -84,8 +84,7 @@ const DashboardSidebar = ({ mobileOpen, collapsed, setCollapsed }: DashboardSide
       animate={{ width: sidebarWidth }}
       transition={springConfig}
       className={cn(
-        "fixed left-0 top-0 h-screen z-50 flex flex-col bg-[#080d16] bg-gradient-to-b from-white/[0.03] to-transparent border-r border-white/10",
-        // Mobile behavior: slide in/out
+        "hidden md:flex fixed left-0 top-0 h-screen z-50 flex-col bg-[#080d16] bg-gradient-to-b from-white/[0.03] to-transparent border-r border-white/10",
         mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
       )}
     >
@@ -95,9 +94,9 @@ const DashboardSidebar = ({ mobileOpen, collapsed, setCollapsed }: DashboardSide
           <motion.div 
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(235,200,125,0.2)]"
+            className="w-10 h-10 rounded-xl bg-[#0B111E] border border-primary/35 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(217,186,115,0.2)]"
           >
-            <Sparkles className="w-5 h-5 text-black" />
+            <SubpilotLogo variant="gold" className="w-6 h-6" />
           </motion.div>
           <AnimatePresence>
             {!collapsed && (

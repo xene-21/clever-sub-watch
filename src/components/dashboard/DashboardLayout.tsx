@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import DashboardSidebar from './Sidebar';
-import { Menu, X, Sparkles, LogOut, Settings } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import MobileBottomNav from './MobileBottomNav';
+import { LogOut, Settings, ArrowLeft, Link2 } from 'lucide-react';
+import { SubpilotLogo } from '@/components/SubpilotLogo';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
@@ -15,17 +16,26 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
+function getPageMeta(pathname: string): { title: string; showBack: boolean } {
+  if (pathname === '/dashboard') return { title: 'Overview', showBack: false };
+  if (pathname === '/dashboard/subscriptions') return { title: 'Subscriptions', showBack: false };
+  if (pathname.startsWith('/dashboard/subscriptions/')) return { title: 'Subscription', showBack: true };
+  if (pathname.startsWith('/dashboard/insights')) return { title: 'AI Insights', showBack: false };
+  if (pathname.startsWith('/dashboard/connect')) return { title: 'Connections', showBack: false };
+  if (pathname.startsWith('/dashboard/settings')) return { title: 'Settings', showBack: true };
+  return { title: 'Subpilot', showBack: false };
+}
+
 export default function DashboardLayout() {
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
   const [userName, setUserName] = useState('User');
+  const [userEmail, setUserEmail] = useState('');
   const [allowed, setAllowed] = useState(false);
 
   useEffect(() => {
-    setMobileOpen(false);
     let cancelled = false;
     api.get('/auth/me')
       .then((res) => {
@@ -33,6 +43,9 @@ export default function DashboardLayout() {
         if (res?.user?.name) {
           setUserName(res.user.name);
           localStorage.setItem('userName', res.user.name);
+        }
+        if (res?.user?.email) {
+          setUserEmail(res.user.email);
         }
         setAllowed(true);
       })
@@ -50,9 +63,7 @@ export default function DashboardLayout() {
     try {
       await api.post('/auth/logout', {});
       localStorage.removeItem('userName');
-      toast.success('Signed out successfully', {
-        className: 'justify-end'
-      });
+      toast.success('Signed out successfully');
       navigate('/');
     } catch (error) {
       console.error('Logout failed:', error);
@@ -64,90 +75,106 @@ export default function DashboardLayout() {
     return <div className="min-h-screen bg-background" />;
   }
 
+  const pageMeta = getPageMeta(location.pathname);
+  const isChatRoute = location.pathname.startsWith('/dashboard/insights');
+
   return (
     <div className="min-h-screen bg-background flex">
-      {/* Mobile Header */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-14 bg-sidebar/80 backdrop-blur-xl border-b border-white/8 flex items-center justify-between px-4 z-40">
-        
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="p-1 -ml-1 rounded-lg hover:bg-white/5 transition-colors"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              {mobileOpen ? (
-                <motion.div key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
-                  <X className="w-6 h-6" />
-                </motion.div>
-              ) : (
-                <motion.div key="menu" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
-                  <Menu className="w-6 h-6" />
-                </motion.div>
+      {/* Contextual Mobile Top Bar (Mercury / Revolut style) */}
+      <header className="md:hidden fixed top-0 left-0 right-0 pt-[env(safe-area-inset-top)] bg-[#080d16]/88 backdrop-blur-2xl border-b border-white/[0.08] z-40">
+        <div className="h-14 flex items-center justify-between px-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {pageMeta.showBack ? (
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label="Go back"
+                className="w-9 h-9 -ml-1.5 rounded-xl bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-foreground active:scale-95 transition-transform"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            ) : (
+              <Link to="/dashboard" className="w-8 h-8 rounded-xl bg-[#0B111E] border border-primary/35 flex items-center justify-center shadow-[0_0_16px_hsl(43_57%_65%/0.25)] shrink-0">
+                <SubpilotLogo variant="gold" className="w-5 h-5" />
+              </Link>
+            )}
+            <div className="flex flex-col min-w-0">
+              <span className="font-display text-base font-semibold tracking-tight text-foreground truncate leading-tight">
+                {pageMeta.title}
+              </span>
+              {!pageMeta.showBack && (
+                <span className="text-[10px] text-muted-foreground/70 font-medium tracking-wider uppercase leading-none mt-0.5">
+                  Subpilot
+                </span>
               )}
-            </AnimatePresence>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/20">
-              <Sparkles className="w-3 h-3 text-primary-foreground" />
             </div>
-            <span className="font-display text-base font-semibold tracking-tight">Subpilot</span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/dashboard/settings"
+              aria-label="Settings"
+              className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-muted-foreground hover:text-foreground active:scale-95 transition-all"
+            >
+              <Settings className="w-4 h-4" />
+            </Link>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Account menu"
+                  className="w-9 h-9 rounded-full bg-gradient-to-br from-primary/25 to-accent/20 border border-primary/30 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+                >
+                  <span className="text-xs font-semibold text-primary">{userName.charAt(0).toUpperCase()}</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60 mt-2 rounded-2xl border-white/10 bg-[#0a1120]/95 backdrop-blur-xl shadow-2xl p-1.5">
+                <DropdownMenuLabel className="px-3 py-2.5">
+                  <div className="flex flex-col">
+                    <span className="text-sm font-semibold text-white truncate">{userName}</span>
+                    {userEmail && (
+                      <span className="text-xs font-normal text-muted-foreground truncate mt-0.5">{userEmail}</span>
+                    )}
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator className="bg-white/10" />
+                <DropdownMenuItem onClick={() => navigate('/dashboard/connect')} className="gap-2.5 py-2.5 px-3 rounded-xl cursor-pointer">
+                  <Link2 className="w-4 h-4 text-muted-foreground" />
+                  <span>Connected Accounts</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/dashboard/settings')} className="gap-2.5 py-2.5 px-3 rounded-xl cursor-pointer">
+                  <Settings className="w-4 h-4 text-muted-foreground" />
+                  <span>Account Settings</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-white/10" />
+                <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:bg-destructive/10 focus:text-destructive gap-2.5 py-2.5 px-3 rounded-xl cursor-pointer">
+                  <LogOut className="w-4 h-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
+      </header>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button className="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center shrink-0 hover:bg-white/20 transition-colors">
-              <span className="text-xs font-medium text-white">{userName.charAt(0).toUpperCase()}</span>
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 mt-2">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => navigate('/dashboard/settings')} className="gap-2 cursor-pointer">
-              <Settings className="w-4 h-4" />
-              Settings
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:bg-destructive/10 focus:text-destructive gap-2 cursor-pointer">
-              <LogOut className="w-4 h-4" />
-              Log out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-      </div>
-
-      {/* Mobile overlay */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setMobileOpen(false)}
-            className="md:hidden fixed inset-0 bg-background/70 backdrop-blur-sm z-40"
-          />
-        )}
-      </AnimatePresence>
-
-      <DashboardSidebar 
-        mobileOpen={mobileOpen} 
-        collapsed={collapsed} 
-        setCollapsed={setCollapsed} 
+      <DashboardSidebar
+        collapsed={collapsed}
+        setCollapsed={setCollapsed}
       />
 
       {/* Main Content */}
-      <motion.main 
-        layout
-        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+      <main
         className={cn(
-          "flex-1 w-full pt-14 md:pt-0 min-h-screen",
+          "flex-1 min-w-0 w-full pt-[calc(3.5rem+env(safe-area-inset-top))] md:pt-0 min-h-screen transition-[margin] duration-300",
+          !isChatRoute && "pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0",
           collapsed ? "md:ml-20" : "md:ml-64"
         )}
       >
         <Outlet />
-      </motion.main>
+      </main>
+
+      <MobileBottomNav />
     </div>
   );
 }

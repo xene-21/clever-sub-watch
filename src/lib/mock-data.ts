@@ -5,7 +5,7 @@ export interface Subscription {
   amount: number;
   frequency: 'monthly' | 'yearly' | 'weekly' | 'quarterly';
   nextBillingDate: string;
-  status: 'active' | 'paused' | 'cancelled' | 'trial';
+  status: 'active' | 'paused' | 'cancelled' | 'trial' | 'suggested';
   category: string;
   color: string;
   startDate?: string;

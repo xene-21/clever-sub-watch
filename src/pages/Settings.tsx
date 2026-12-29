@@ -277,29 +277,38 @@ const Settings = () => {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
+          className="mb-6 sm:mb-8"
         >
-          <h1 className="font-display text-3xl font-bold mb-2">Settings</h1>
-          <p className="text-muted-foreground">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold mb-1 sm:mb-2">Settings</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">
             Manage your account settings and preferences.
           </p>
         </motion.div>
 
         <Tabs defaultValue="personal" className="w-full">
-          <TabsList className="flex w-full justify-start overflow-x-auto no-scrollbar bg-secondary/50 h-auto p-1 mb-8 gap-2">
-            <TabsTrigger value="personal" className="flex-shrink-0 h-auto py-2 px-4 whitespace-nowrap data-[state=active]:bg-background">Personal Info</TabsTrigger>
-            <TabsTrigger value="export" className="flex-shrink-0 h-auto py-2 px-4 whitespace-nowrap data-[state=active]:bg-background">Export Data</TabsTrigger>
-            <TabsTrigger value="danger" className="flex-shrink-0 h-auto py-2 px-4 whitespace-nowrap data-[state=active]:bg-background text-destructive data-[state=active]:text-destructive">Account Deletion</TabsTrigger>
+          <TabsList className="grid grid-cols-3 md:inline-flex w-full md:w-auto bg-secondary/50 h-auto p-1 mb-6 sm:mb-8 gap-1 rounded-xl">
+            <TabsTrigger value="personal" className="h-auto py-2 px-2 sm:px-4 text-xs sm:text-sm truncate data-[state=active]:bg-background rounded-lg">
+              <span className="sm:hidden">Profile</span>
+              <span className="hidden sm:inline">Personal Info</span>
+            </TabsTrigger>
+            <TabsTrigger value="export" className="h-auto py-2 px-2 sm:px-4 text-xs sm:text-sm truncate data-[state=active]:bg-background rounded-lg">
+              <span className="sm:hidden">Export</span>
+              <span className="hidden sm:inline">Export Data</span>
+            </TabsTrigger>
+            <TabsTrigger value="danger" className="h-auto py-2 px-2 sm:px-4 text-xs sm:text-sm truncate data-[state=active]:bg-background text-destructive data-[state=active]:text-destructive rounded-lg">
+              <span className="sm:hidden">Delete</span>
+              <span className="hidden sm:inline">Account Deletion</span>
+            </TabsTrigger>
           </TabsList>
 
           {/* Personal Info Tab */}
-          <TabsContent value="personal" className="space-y-6">
+          <TabsContent value="personal" className="space-y-4 sm:space-y-6">
 
             {/* Profile card */}
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="glass-card p-6"
+              className="glass-card p-4 sm:p-6"
             >
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
@@ -346,7 +355,7 @@ const Settings = () => {
                       required
                     />
                   </div>
-                  <Button type="submit" disabled={isSavingProfile} className="mt-2 gap-2" id="save-profile-btn">
+                  <Button type="submit" disabled={isSavingProfile} className="mt-2 gap-2 w-full sm:w-auto h-11 sm:h-10" id="save-profile-btn">
                     {isSavingProfile && <Loader2 className="w-4 h-4 animate-spin" />}
                     {isSavingProfile ? 'Saving…' : 'Save Changes'}
                   </Button>
@@ -359,7 +368,7 @@ const Settings = () => {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.05 }}
-              className="glass-card p-6"
+              className="glass-card p-4 sm:p-6"
             >
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
@@ -457,7 +466,7 @@ const Settings = () => {
                 <Button
                   type="submit"
                   disabled={isSavingPassword || !currentPassword || !newPassword || !confirmPassword}
-                  className="mt-2 gap-2"
+                  className="mt-2 gap-2 w-full sm:w-auto h-11 sm:h-10"
                   id="change-password-btn"
                 >
                   {isSavingPassword && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -472,7 +481,7 @@ const Settings = () => {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="glass-card p-6"
+              className="glass-card p-4 sm:p-6"
             >
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
@@ -565,7 +574,7 @@ const Settings = () => {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="glass-card p-6 border border-destructive/20"
+              className="glass-card p-4 sm:p-6 border border-destructive/20"
             >
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">
@@ -607,7 +616,7 @@ const Settings = () => {
                     initial={{ opacity: 0, scale: 0.95, y: 10 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                    className="glass-card p-7 w-full max-w-md mx-4 border border-destructive/30"
+                    className="glass-card p-5 sm:p-7 w-full max-w-md mx-4 max-h-[90dvh] overflow-y-auto border border-destructive/30"
                   >
                     {/* Icon */}
                     <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
@@ -650,10 +659,10 @@ const Settings = () => {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex gap-3">
+                    <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3">
                       <Button
                         variant="outline"
-                        className="flex-1"
+                        className="flex-1 h-11 sm:h-10"
                         onClick={() => setShowDeleteDialog(false)}
                         disabled={isDeletingAccount}
                       >
@@ -661,7 +670,7 @@ const Settings = () => {
                       </Button>
                       <Button
                         variant="destructive"
-                        className="flex-1 gap-2"
+                        className="flex-1 h-11 sm:h-10 gap-2"
                         disabled={deleteConfirmText !== 'DELETE' || isDeletingAccount}
                         onClick={handleDeleteAccount}
                         id="confirm-delete-account-btn"

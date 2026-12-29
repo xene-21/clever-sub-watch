@@ -1,12 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Sparkles, Shield, Bell, RefreshCw, CheckCircle2, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Features() {
+  const [selectedDay, setSelectedDay] = useState<number>(5);
   return (
-    <section className="relative py-16 sm:py-24 lg:py-32 bg-[hsl(222_47%_6%)] overflow-hidden">
+    <section id="features" className="relative py-14 sm:py-24 lg:py-32 bg-[hsl(222_47%_6%)] overflow-hidden">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
@@ -48,15 +50,15 @@ export function Features() {
                   whileInView={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.15 + 0.2, type: "spring" }}
                   viewport={{ once: true, margin: "-50px" }}
-                  className="flex items-center justify-between p-4 rounded-xl bg-white/5 border border-white/5 backdrop-blur-sm"
+                  className="flex items-center justify-between gap-2 p-3 sm:p-4 rounded-xl bg-white/5 border border-white/5 backdrop-blur-sm"
                 >
-                  <div className="flex items-center gap-4">
-                    <div className={cn("w-2 h-2 rounded-full shadow-[0_0_10px_rgba(0,0,0,0.5)]", tx.color)} style={{ boxShadow: '0 0 12px var(--tw-shadow-color)' }} />
-                    <span className="text-sm font-medium text-white/90">{tx.name}</span>
+                  <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                    <div className={cn("w-2 h-2 rounded-full shrink-0 shadow-[0_0_10px_rgba(0,0,0,0.5)]", tx.color)} style={{ boxShadow: '0 0 12px var(--tw-shadow-color)' }} />
+                    <span className="text-sm font-medium text-white/90 truncate">{tx.name}</span>
                   </div>
-                  <div className="flex items-center gap-5 text-sm">
+                  <div className="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm shrink-0">
                     <span className="text-white/40">{tx.date}</span>
-                    <span className="text-white/90 font-mono tracking-tight">{tx.amount}</span>
+                    <span className="text-white/90 font-mono tabular-nums tracking-tight">{tx.amount}</span>
                   </div>
                 </motion.div>
               ))}
@@ -140,15 +142,28 @@ export function Features() {
             <div className="mt-auto pt-8">
               <div className="flex items-end gap-2 h-28 pb-2 border-b border-white/10">
                 {[30, 45, 20, 60, 40, 80, 50].map((h, i) => (
-                  <div 
-                    key={i} 
-                    className="flex-1 bg-[hsl(43_57%_65%)]/20 rounded-t-sm hover:bg-[hsl(43_57%_65%)]/40 transition-colors relative group" 
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setSelectedDay(i)}
+                    aria-label={`Day ${i + 1}: $${h * 2}`}
+                    className={cn(
+                      "flex-1 rounded-t-sm transition-colors relative group focus:outline-none",
+                      selectedDay === i
+                        ? "bg-[hsl(43_57%_65%)]/50"
+                        : "bg-[hsl(43_57%_65%)]/20 hover:bg-[hsl(43_57%_65%)]/40"
+                    )}
                     style={{ height: `${h}%` }}
                   >
-                    <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-black text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity font-mono text-white/80 pointer-events-none">
+                    <div
+                      className={cn(
+                        "absolute -top-8 left-1/2 -translate-x-1/2 bg-black text-xs px-2 py-1 rounded transition-opacity font-mono text-white/90 pointer-events-none whitespace-nowrap border border-white/10",
+                        selectedDay === i ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                      )}
+                    >
                       ${h * 2}
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
               <div className="flex justify-between mt-3 text-[10px] text-white/30 uppercase tracking-wider">

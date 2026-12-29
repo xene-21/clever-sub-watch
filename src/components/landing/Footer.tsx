@@ -1,5 +1,5 @@
-import { Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { SubpilotLogo } from '@/components/SubpilotLogo';
 
 export default function Footer() {
   return (
@@ -12,8 +12,8 @@ export default function Footer() {
           {/* Logo & Tagline */}
           <div className="md:col-span-2 flex flex-col space-y-4">
             <Link to="/" className="flex items-center gap-3 w-fit group">
-              <div className="p-1.5 rounded-full bg-gradient-to-tr from-[hsl(43_57%_65%)]/20 to-[hsl(43_57%_65%)]/40 border border-[hsl(43_57%_65%)]/20">
-                <Sparkles className="h-5 w-5 text-[hsl(43_57%_65%)] group-hover:scale-110 transition-transform duration-300" />
+              <div className="p-1.5 rounded-full bg-[#0B111E] border border-[hsl(43_57%_65%)]/30">
+                <SubpilotLogo variant="gold" className="h-5 w-5 group-hover:scale-110 transition-transform duration-300" />
               </div>
               <span className="font-semibold text-lg tracking-tight">Subpilot</span>
             </Link>
@@ -27,10 +27,10 @@ export default function Footer() {
             <div className="flex flex-col space-y-4">
               <h4 className="text-sm font-medium text-white/90">Product</h4>
               <nav className="flex flex-col space-y-2.5">
-                <Link to="#" className="text-sm text-muted-foreground/60 hover:text-foreground/90 transition-colors">Features</Link>
-                <Link to="#" className="text-sm text-muted-foreground/60 hover:text-foreground/90 transition-colors">Integrations</Link>
-                <Link to="#" className="text-sm text-muted-foreground/60 hover:text-foreground/90 transition-colors">Pricing</Link>
-                <Link to="#" className="text-sm text-muted-foreground/60 hover:text-foreground/90 transition-colors">Changelog</Link>
+                <Link to="/features" className="text-sm text-muted-foreground/60 hover:text-foreground/90 transition-colors">Features</Link>
+                <Link to="/how-it-works" className="text-sm text-muted-foreground/60 hover:text-foreground/90 transition-colors">How it works</Link>
+                <Link to="/dashboard" className="text-sm text-muted-foreground/60 hover:text-foreground/90 transition-colors">Demo</Link>
+                <Link to="/signup" className="text-sm text-muted-foreground/60 hover:text-foreground/90 transition-colors">Get Started</Link>
               </nav>
             </div>
             

@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plane, Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
+import { SubpilotLogo } from '@/components/SubpilotLogo';
 import { toast } from 'sonner';
 
 const COMMON_DOMAINS = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'live.com', 'me.com'];
@@ -80,7 +81,7 @@ const Signup = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden">
+    <div className="min-h-[100dvh] py-8 px-4 flex items-center justify-center relative overflow-hidden">
       {/* Background effects */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,hsl(173_80%_50%/0.08),transparent_50%)]" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_right,hsl(190_90%_45%/0.06),transparent_50%)]" />
@@ -89,21 +90,21 @@ const Signup = () => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="w-full max-w-md px-4"
+        className="w-full max-w-md relative z-10"
       >
         {/* Logo */}
-        <Link to="/" className="flex items-center justify-center gap-2 mb-8">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center">
-            <Plane className="w-6 h-6 text-primary-foreground" />
+        <Link to="/" className="flex items-center justify-center gap-2 mb-6 sm:mb-8">
+          <div className="w-10 h-10 rounded-xl bg-[#0B111E] border border-primary/35 flex items-center justify-center">
+            <SubpilotLogo variant="gold" className="w-6 h-6" />
           </div>
           <span className="font-display text-2xl font-bold">Subpilot</span>
         </Link>
 
         {/* Card */}
-        <div className="glass-card p-8">
-          <div className="text-center mb-8">
-            <h1 className="font-display text-2xl font-bold mb-2">Create your account</h1>
-            <p className="text-muted-foreground">Start tracking your subscriptions today</p>
+        <div className="glass-card p-5 sm:p-8">
+          <div className="text-center mb-6 sm:mb-8">
+            <h1 className="font-display text-2xl font-bold mb-1.5 sm:mb-2">Create your account</h1>
+            <p className="text-sm sm:text-base text-muted-foreground">Start tracking your subscriptions today</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -177,7 +178,7 @@ const Signup = () => {
                 <span className="w-full border-t border-white/10" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-[#1c212a] px-2 text-muted-foreground">Or continue with</span>
+                <span className="bg-[#0e1524] px-2.5 rounded text-muted-foreground">Or continue with</span>
               </div>
             </div>
 
@@ -207,9 +208,9 @@ const Signup = () => {
 
           <p className="mt-4 text-xs text-center text-muted-foreground">
             By signing up, you agree to our{' '}
-            <a href="#" className="text-primary hover:underline">Terms of Service</a>
+            <Link to="/terms" className="text-primary hover:underline">Terms of Service</Link>
             {' '}and{' '}
-            <a href="#" className="text-primary hover:underline">Privacy Policy</a>
+            <Link to="/privacy" className="text-primary hover:underline">Privacy Policy</Link>
           </p>
 
           <div className="mt-6 text-center text-sm text-muted-foreground">

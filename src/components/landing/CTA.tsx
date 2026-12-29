@@ -32,20 +32,20 @@ export default function CTA() {
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
-              <Link to="/signup">
-                <Button size="lg" className="bg-[hsl(43_57%_65%)] text-black hover:bg-[hsl(43_57%_65%)]/90 rounded-full px-8">
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center w-full sm:w-auto">
+              <Link to="/signup" className="w-full sm:w-auto">
+                <Button size="lg" className="w-full sm:w-auto h-12 sm:h-11 bg-[hsl(43_57%_65%)] text-black hover:bg-[hsl(43_57%_65%)]/90 rounded-full px-8">
                   Get Started Free <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
-              <Link to="/dashboard">
-                <Button size="lg" variant="ghost" className="text-white hover:bg-white/5 rounded-full px-8">
+              <Link to="/dashboard" className="w-full sm:w-auto">
+                <Button size="lg" variant="ghost" className="w-full sm:w-auto h-12 sm:h-11 text-white border border-white/10 sm:border-transparent hover:bg-white/5 rounded-full px-8">
                   <Play className="mr-2 h-4 w-4" /> View Demo
                 </Button>
               </Link>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-muted-foreground/60 font-medium">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground/60 font-medium">
               <span>Free 14-day trial</span>
               <span>&middot;</span>
               <span>No credit card required</span>
@@ -62,10 +62,10 @@ export default function CTA() {
             transition={{ type: "spring", stiffness: 100, damping: 20 }}
             className="relative lg:ml-auto w-full max-w-md"
           >
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-md shadow-2xl glass-card">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6 backdrop-blur-md shadow-2xl glass-card">
               
               {/* Insight Header */}
-              <div className="flex items-center gap-6 mb-8">
+              <div className="flex items-center gap-4 sm:gap-6 mb-6 sm:mb-8">
                 {/* Circular Progress Ring */}
                 <div className="relative w-16 h-16 flex-shrink-0">
                   <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">

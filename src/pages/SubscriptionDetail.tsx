@@ -63,9 +63,9 @@ function computeHistory(
   return entries.reverse(); // most recent first
 }
 
-function formatDate(dateStr: string) {
+function formatDate(dateStr: string, short = false) {
   return new Date(dateStr).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'long', year: 'numeric',
+    day: 'numeric', month: short ? 'short' : 'long', year: 'numeric',
   });
 }
 
@@ -162,12 +162,12 @@ const SubscriptionDetail = () => {
   return (
     <div className="min-h-screen bg-background">
       <main className="p-4 md:p-8 max-w-4xl mx-auto">
-        {/* Back button */}
+        {/* Back button (desktop; mobile uses contextual top header back button) */}
         <motion.button
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
           onClick={() => navigate('/dashboard/subscriptions')}
-          className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 transition-colors"
+          className="hidden md:flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 transition-colors"
           id="back-to-subscriptions"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -178,13 +178,13 @@ const SubscriptionDetail = () => {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="glass-card p-6 mb-6 flex items-center justify-between gap-6"
+          className="glass-card p-4 sm:p-6 mb-4 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6"
         >
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-3.5 sm:gap-5 min-w-0">
             <BrandLogo logo={sub.logo} color={sub.color} size="lg" />
-            <div>
-              <h1 className="font-display text-2xl font-bold">{sub.merchant}</h1>
-              <div className="flex items-center gap-2 mt-1">
+            <div className="min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-bold truncate">{sub.merchant}</h1>
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-1.5">
                 <Badge
                   variant="outline"
                   className={
@@ -210,9 +210,9 @@ const SubscriptionDetail = () => {
           </div>
 
           {/* Price */}
-          <div className="text-right">
-            <p className="text-3xl font-bold font-display">${sub.amount.toFixed(2)}</p>
-            <p className="text-sm text-muted-foreground capitalize">per {sub.frequency.replace('ly', '')}</p>
+          <div className="flex sm:block items-baseline justify-between pt-3 sm:pt-0 border-t sm:border-t-0 border-white/[0.06] sm:text-right shrink-0">
+            <p className="text-2xl sm:text-3xl font-bold font-display font-mono tabular-nums">${sub.amount.toFixed(2)}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground capitalize">per {sub.frequency.replace('ly', '')}</p>
           </div>
         </motion.div>
 
@@ -221,50 +221,50 @@ const SubscriptionDetail = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"
+          className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-6"
         >
-          <div className="glass-card p-5">
-            <div className="flex items-center gap-2 text-muted-foreground text-sm mb-2">
-              <Clock className="w-4 h-4" />
+          <div className="glass-card p-3.5 sm:p-5">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-muted-foreground text-xs sm:text-sm mb-1.5 sm:mb-2">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               Last Charge
             </div>
-            <p className="font-semibold">
-              {sub.lastBillingDate ? formatDate(sub.lastBillingDate) : formatDate(sub.startDate)}
+            <p className="font-semibold text-sm sm:text-base">
+              {sub.lastBillingDate ? formatDate(sub.lastBillingDate, true) : formatDate(sub.startDate, true)}
             </p>
-            <p className="text-sm text-muted-foreground mt-0.5">${sub.amount.toFixed(2)}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 font-mono tabular-nums">${sub.amount.toFixed(2)}</p>
           </div>
 
-          <div className="glass-card p-5">
-            <div className="flex items-center gap-2 text-muted-foreground text-sm mb-2">
-              <Calendar className="w-4 h-4" />
+          <div className="glass-card p-3.5 sm:p-5">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-muted-foreground text-xs sm:text-sm mb-1.5 sm:mb-2">
+              <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               Next Charge
             </div>
-            <p className="font-semibold">{formatDate(sub.nextBillingDate)}</p>
-            <p className={`text-sm mt-0.5 font-medium ${days <= 3 ? 'text-destructive' : days <= 7 ? 'text-yellow-500' : 'text-muted-foreground'}`}>
+            <p className="font-semibold text-sm sm:text-base">{formatDate(sub.nextBillingDate, true)}</p>
+            <p className={`text-xs sm:text-sm mt-0.5 font-medium ${days <= 3 ? 'text-destructive' : days <= 7 ? 'text-yellow-500' : 'text-muted-foreground'}`}>
               {days === 0 ? 'Today' : days < 0 ? 'Overdue' : `In ${days} day${days === 1 ? '' : 's'}`}
             </p>
           </div>
 
-          <div className="glass-card p-5">
-            <div className="flex items-center gap-2 text-muted-foreground text-sm mb-2">
-              <Tag className="w-4 h-4" />
+          <div className="glass-card p-3.5 sm:p-5">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-muted-foreground text-xs sm:text-sm mb-1.5 sm:mb-2">
+              <Tag className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               Category
             </div>
-            <p className="font-semibold">{sub.category}</p>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Since {formatDate(sub.startDate)}
+            <p className="font-semibold text-sm sm:text-base truncate">{sub.category}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 truncate">
+              Since {formatDate(sub.startDate, true)}
             </p>
           </div>
 
-          <div className="glass-card p-5">
-            <div className="flex items-center gap-2 text-muted-foreground text-sm mb-2">
-              <Landmark className="w-4 h-4" />
+          <div className="glass-card p-3.5 sm:p-5">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-muted-foreground text-xs sm:text-sm mb-1.5 sm:mb-2">
+              <Landmark className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               Bank Account
             </div>
-            <p className="font-semibold truncate" title={sub.bankName || 'Connected Bank'}>
+            <p className="font-semibold text-sm sm:text-base truncate" title={sub.bankName || 'Connected Bank'}>
               {sub.bankName || 'Connected Bank'}
             </p>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 truncate">
               {sub.detectionSource === 'mono'
                 ? 'Mono Account'
                 : sub.detectionSource === 'quiltt'
@@ -281,9 +281,9 @@ const SubscriptionDetail = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="glass-card p-6 mb-6"
+          className="glass-card p-4 sm:p-6 mb-5 sm:mb-6"
         >
-          <h2 className="font-display text-lg font-semibold mb-4">Payment History</h2>
+          <h2 className="font-display text-base sm:text-lg font-semibold mb-3 sm:mb-4">Payment History</h2>
 
           {/* Email-detected subs only have one confirmed data point — skip synthetic history */}
           {sub.detectionSource === 'email' ? (
@@ -308,18 +308,18 @@ const SubscriptionDetail = () => {
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.05 * i }}
-                  className="flex items-center justify-between py-3 border-b border-border/50 last:border-0"
+                  className="flex items-center justify-between gap-2 py-3 border-b border-border/50 last:border-0"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-2 h-2 rounded-full bg-primary/60" />
-                    <span className="text-sm">{formatDate(entry.date)}</span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-2 h-2 rounded-full bg-primary/60 shrink-0" />
+                    <span className="text-xs sm:text-sm truncate">{formatDate(entry.date)}</span>
                     {i === 0 && (
-                      <Badge variant="outline" className="text-xs text-muted-foreground">
+                      <Badge variant="outline" className="text-[10px] sm:text-xs text-muted-foreground shrink-0">
                         Most recent
                       </Badge>
                     )}
                   </div>
-                  <span className="font-medium text-sm">${entry.amount.toFixed(2)}</span>
+                  <span className="font-mono tabular-nums font-medium text-sm shrink-0">${entry.amount.toFixed(2)}</span>
                 </motion.div>
               ))}
             </div>
@@ -331,13 +331,13 @@ const SubscriptionDetail = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="flex items-center gap-3"
+          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
         >
           <Button
             variant="outline"
             onClick={handleMarkCancelled}
             disabled={sub.status === 'cancelled'}
-            className="gap-2"
+            className="gap-2 h-11 sm:h-10 w-full sm:w-auto"
             id="mark-cancelled-btn"
           >
             <XCircle className="w-4 h-4" />
@@ -346,7 +346,7 @@ const SubscriptionDetail = () => {
           <Button
             variant="ghost"
             onClick={handleNotASubscription}
-            className="gap-2 text-muted-foreground hover:text-destructive"
+            className="gap-2 h-11 sm:h-10 w-full sm:w-auto text-muted-foreground hover:text-destructive"
             id="not-a-subscription-btn"
           >
             <RefreshCw className="w-4 h-4" />

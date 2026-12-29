@@ -11,6 +11,11 @@ import {
   type SolrTransactionDoc,
 } from './solrClient';
 import {
+  determineSubscriptionConfidenceStatus,
+  findCrossSourceSubscriptionMatch,
+  type ExistingSubscriptionCandidate,
+} from './subscriptionMatcher';
+import {
   isSimilarMerchant,
   mapWithConcurrency,
   normalizeMerchant,
@@ -41,6 +46,7 @@ interface ResolvedDescriptor {
   category: string;
   isBlocklisted: boolean;
   fromSolr: boolean;
+  matchedCurated: boolean;
 }
 
 interface NormalizedTx {
@@ -54,6 +60,7 @@ interface NormalizedTx {
   date: string;
   connection_id?: string;
   mono_connection_id?: string;
+  matched_curated?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -97,6 +104,7 @@ async function resolveDescriptors(
         category: 'BLOCKLIST',
         isBlocklisted: true,
         fromSolr: false,
+        matchedCurated: false,
       });
       return;
     }
@@ -111,6 +119,7 @@ async function resolveDescriptors(
             category: 'BLOCKLIST',
             isBlocklisted: true,
             fromSolr: true,
+            matchedCurated: true,
           });
           return;
         }
@@ -120,11 +129,13 @@ async function resolveDescriptors(
           category: match.category || 'Other',
           isBlocklisted: false,
           fromSolr: true,
+          matchedCurated: true,
         });
         return;
       }
 
       // Unknown merchant in seed: try Solr similarity / category-hint inference
+      const staticKnownCat = staticResolveMerchantCategory(displayFallback, null);
       const inferredCategory =
         (await inferCategoryViaSolr(
           `${info.merchantName ?? ''} ${info.rawName}`.trim(),
@@ -138,18 +149,21 @@ async function resolveDescriptors(
         category: inferredCategory,
         isBlocklisted: false,
         fromSolr: false,
+        matchedCurated: staticKnownCat !== 'Other',
       });
       return;
     }
 
     // Solr offline fallback
+    const staticKnownCat = staticResolveMerchantCategory(displayFallback, null);
     const norm = normalizeMerchant(displayFallback) || displayFallback.toLowerCase();
     cache.set(cacheKey, {
       merchantKey: `norm:${norm}`,
-      canonicalName: displayFallback,
+      canonicalName: stripGatewayPrefix(displayFallback) || displayFallback,
       category: staticResolveMerchantCategory(displayFallback, info.rawCategory),
       isBlocklisted: false,
       fromSolr: false,
+      matchedCurated: staticKnownCat !== 'Other',
     });
   });
 
@@ -283,6 +297,7 @@ export async function runRecurringEngine(
       date: tx.date,
       connection_id: connectionId,
       mono_connection_id: monoConnectionId,
+      matched_curated: resolved.matchedCurated,
     });
   }
 
@@ -327,6 +342,9 @@ export async function runRecurringEngine(
           date: d.tx_date.split('T')[0],
           connection_id: d.connection_id,
           mono_connection_id: d.mono_connection_id,
+          matched_curated:
+            d.merchant_key.startsWith('solr:') ||
+            (Boolean(d.category) && d.category !== 'Other'),
         }));
         candidateClusters.push(...clusterByAmount(mapped));
       }
@@ -341,6 +359,23 @@ export async function runRecurringEngine(
   }
 
   // ── Step 4: Detect recurrence patterns & persist subscriptions ─────
+  const existingUserSubs: ExistingSubscriptionCandidate[] = await prisma.subscription.findMany({
+    where: { userId },
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      billingCycle: true,
+      category: true,
+      status: true,
+      detectionSource: true,
+      lastBillingDate: true,
+      startDate: true,
+      connectionId: true,
+      monoConnectionId: true,
+    },
+  });
+
   let detected = 0;
   let updated = 0;
 
@@ -374,6 +409,8 @@ export async function runRecurringEngine(
     const latest = sorted[sorted.length - 1];
     const canonicalName = latest.canonical_name;
     const category = latest.category || 'Other';
+    const matchedCurated =
+      sorted.some(t => Boolean(t.matched_curated)) || category !== 'Other';
 
     // Self-learn newly discovered recurring merchants into Solr
     if (useSolr && latest.merchant_key.startsWith('norm:') && category !== 'Other') {
@@ -384,35 +421,70 @@ export async function runRecurringEngine(
     const nextBillingDate = computeNextBillingDate(lastBillingDate, cycle);
     const billingCycleDay = lastBillingDate.getDate();
 
-    // Match existing subscription by canonical name OR raw descriptor (handles pre-Solr entries)
-    const existing = await prisma.subscription.findFirst({
-      where: {
-        userId,
-        OR: [
-          { name: { equals: canonicalName, mode: 'insensitive' } },
-          { name: { equals: latest.merchant_raw, mode: 'insensitive' } },
-        ],
-      },
+    // Cross-source + name reconciliation against existing subscriptions
+    const match = findCrossSourceSubscriptionMatch(existingUserSubs, {
+      name: canonicalName,
+      rawName: latest.merchant_raw,
+      price: avgAmount,
+      billingCycle: cycle,
+      category,
+      chargeDate: lastBillingDate,
+      source: detectionSource,
     });
 
-    if (existing) {
-      await prisma.subscription.update({
+    if (match) {
+      const existing = match.existing;
+      const mergedName = match.preferIncomingName ? canonicalName : existing.name;
+      const mergedCategory =
+        (!existing.category || existing.category === 'Other') && category !== 'Other'
+          ? category
+          : existing.category;
+      const shouldPromote =
+        existing.status === 'suggested' &&
+        (sorted.length >= 3 || matchedCurated || existing.detectionSource === 'email');
+      const nextStatus = shouldPromote ? 'active' : existing.status;
+
+      const updatedSub = await prisma.subscription.update({
         where: { id: existing.id },
         data: {
+          name: mergedName,
           price: avgAmount,
           billingCycle: cycle,
           billingCycleDay,
           lastBillingDate,
           nextBillingDate,
+          status: nextStatus,
+          ...(mergedCategory ? { category: mergedCategory } : {}),
           transactionId: latest.transaction_id,
-          // NOTE: intentionally NOT updating connectionId — the subscription
-          // stays linked to whichever bank originally detected it.
+          // Attach bank connection ID if the original row came from email/manual
+          ...(!existing.connectionId && connectionId ? { connectionId } : {}),
+          ...(!existing.monoConnectionId && monoConnectionId ? { monoConnectionId } : {}),
+        },
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          billingCycle: true,
+          category: true,
+          status: true,
+          detectionSource: true,
+          lastBillingDate: true,
+          startDate: true,
+          connectionId: true,
+          monoConnectionId: true,
         },
       });
+      Object.assign(existing, updatedSub);
       updated++;
     } else {
+      const confidenceStatus = determineSubscriptionConfidenceStatus({
+        chargeCount: sorted.length,
+        category,
+        matchedCurated,
+      });
+
       detected++;
-      await prisma.subscription.create({
+      const created = await prisma.subscription.create({
         data: {
           userId,
           name: canonicalName,
@@ -424,13 +496,27 @@ export async function runRecurringEngine(
           lastBillingDate,
           nextBillingDate,
           category,
-          status: 'active',
+          status: confidenceStatus,
           detectionSource,
           transactionId: latest.transaction_id,
           connectionId: connectionId ?? undefined,
           monoConnectionId: monoConnectionId ?? undefined,
         },
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          billingCycle: true,
+          category: true,
+          status: true,
+          detectionSource: true,
+          lastBillingDate: true,
+          startDate: true,
+          connectionId: true,
+          monoConnectionId: true,
+        },
       });
+      existingUserSubs.push(created);
     }
   }
 

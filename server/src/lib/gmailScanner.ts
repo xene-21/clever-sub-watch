@@ -8,6 +8,11 @@ import {
   upsertLearnedMerchant,
 } from './solrClient';
 import {
+  determineSubscriptionConfidenceStatus,
+  findCrossSourceSubscriptionMatch,
+  type ExistingSubscriptionCandidate,
+} from './subscriptionMatcher';
+import {
   mapWithConcurrency,
   staticIsNonSubscription,
   staticResolveMerchantCategory,
@@ -351,14 +356,26 @@ export async function scanUserEmails(userId: string): Promise<number> {
 
   const useSolr = await isSolrOnline('GmailScanner');
 
-  // Load existing subscription names for deduplication (case-insensitive + Solr canonical names)
-  const existing = await prisma.subscription.findMany({
+  // Load existing subscription records for name deduplication AND cross-source reconciliation
+  const existingSubs: ExistingSubscriptionCandidate[] = await prisma.subscription.findMany({
     where: { userId },
-    select: { name: true },
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      billingCycle: true,
+      category: true,
+      status: true,
+      detectionSource: true,
+      lastBillingDate: true,
+      startDate: true,
+      connectionId: true,
+      monoConnectionId: true,
+    },
   });
-  const seen = new Set(existing.map((s) => s.name.trim().toLowerCase()));
-  if (useSolr && existing.length > 0) {
-    await mapWithConcurrency(existing, 8, async (sub) => {
+  const seen = new Set(existingSubs.map((s) => s.name.trim().toLowerCase()));
+  if (useSolr && existingSubs.length > 0) {
+    await mapWithConcurrency(existingSubs, 8, async (sub) => {
       const match = await lookupMerchant(sub.name);
       if (match && !match.is_non_subscription) {
         seen.add(match.canonical_name.trim().toLowerCase());
@@ -377,6 +394,7 @@ export async function scanUserEmails(userId: string): Promise<number> {
 
     const emailDate = getEmailDate(detail);
 
+    const usedFallback = !openai;
     const result = openai
       ? await classifyEmail(body, emailDate)
       : fallbackClassify(body, getHeader(detail, 'from'), emailDate);
@@ -388,8 +406,74 @@ export async function scanUserEmails(userId: string): Promise<number> {
       continue;
     }
 
+    const emailStatus = determineSubscriptionConfidenceStatus({
+      chargeCount: 1,
+      category: resolved.category,
+      matchedCurated: resolved.matchedInSolr,
+      hasEmailConfirmation: !usedFallback && (resolved.matchedInSolr || resolved.category !== 'Other'),
+    });
+
+    const startDate = new Date(result.startDate);
+    const nextBillingDate = upcomingBillingDate(startDate, result.billingCycle);
+
     const rawKey = result.name.trim().toLowerCase();
     const canonicalKey = resolved.name.trim().toLowerCase();
+
+    const crossMatch = findCrossSourceSubscriptionMatch(existingSubs, {
+      name: resolved.name,
+      rawName: result.name,
+      price: result.price,
+      billingCycle: result.billingCycle,
+      category: resolved.category,
+      chargeDate: startDate,
+      source: 'email',
+    });
+
+    if (crossMatch) {
+      const existing = crossMatch.existing;
+      seen.add(rawKey);
+      seen.add(canonicalKey);
+
+      const shouldPromote = existing.status === 'suggested' && emailStatus === 'active';
+      const shouldUpgradeName = crossMatch.preferIncomingName;
+      const shouldUpgradeCategory =
+        (!existing.category || existing.category === 'Other') && resolved.category !== 'Other';
+      const newerChargeDate =
+        !existing.lastBillingDate || startDate > existing.lastBillingDate;
+
+      if (shouldPromote || shouldUpgradeName || shouldUpgradeCategory || crossMatch.matchReason === 'cross_source') {
+        const merged = await prisma.subscription.update({
+          where: { id: existing.id },
+          data: {
+            ...(shouldUpgradeName ? { name: resolved.name } : {}),
+            ...(shouldUpgradeCategory ? { category: resolved.category } : {}),
+            ...(shouldPromote ? { status: 'active' } : {}),
+            ...(newerChargeDate ? { lastBillingDate: startDate, nextBillingDate } : {}),
+          },
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            billingCycle: true,
+            category: true,
+            status: true,
+            detectionSource: true,
+            lastBillingDate: true,
+            startDate: true,
+            connectionId: true,
+            monoConnectionId: true,
+          },
+        });
+        Object.assign(existing, merged);
+        console.log(
+          `[Gmail] Merged receipt "${resolved.name}" into existing ${existing.detectionSource} subscription "${merged.name}"`
+        );
+      } else {
+        console.log(`[Gmail] Skipping duplicate: "${result.name}"`);
+      }
+      continue;
+    }
+
     if (seen.has(rawKey) || seen.has(canonicalKey)) {
       console.log(`[Gmail] Skipping duplicate: "${result.name}"`);
       continue;
@@ -401,23 +485,34 @@ export async function scanUserEmails(userId: string): Promise<number> {
       upsertLearnedMerchant(resolved.name, resolved.category, result.billingCycle).catch(() => {});
     }
 
-    const startDate = new Date(result.startDate);
-    const nextBillingDate = upcomingBillingDate(startDate, result.billingCycle);
-
-    await prisma.subscription.create({
+    const created = await prisma.subscription.create({
       data: {
         name: resolved.name,
         price: result.price,
         billingCycle: result.billingCycle,
         category: resolved.category,
-        status: 'active',
+        status: emailStatus,
         detectionSource: 'email',
         startDate,
         lastBillingDate: startDate,
         nextBillingDate,
         userId,
       },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        billingCycle: true,
+        category: true,
+        status: true,
+        detectionSource: true,
+        lastBillingDate: true,
+        startDate: true,
+        connectionId: true,
+        monoConnectionId: true,
+      },
     });
+    existingSubs.push(created);
 
     console.log(
       `[Gmail] Detected: "${resolved.name}" $${result.price}/${result.billingCycle} [${resolved.category}] (from email dated ${result.startDate})`

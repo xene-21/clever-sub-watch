@@ -340,10 +340,10 @@ const ConnectBank = () => {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
+          className="mb-6 sm:mb-8"
         >
-          <h1 className="font-display text-3xl font-bold mb-2">Connections</h1>
-          <p className="text-muted-foreground">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold mb-1.5 sm:mb-2">Connections</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">
             Link your bank accounts and email to automatically detect and track subscriptions.
           </p>
         </motion.div>
@@ -376,15 +376,15 @@ const ConnectBank = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="glass-card p-8 mb-8"
+          className="glass-card p-5 sm:p-8 mb-6 sm:mb-8"
         >
           <div className="flex flex-col sm:flex-row items-start justify-between gap-6">
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 w-full">
               <div className="flex items-center gap-2 mb-2">
-                <svg className="w-5 h-5 text-red-500" viewBox="0 0 24 24" fill="currentColor">
+                <svg className="w-5 h-5 text-red-500 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/>
                 </svg>
-                <h2 className="font-display text-xl font-semibold">
+                <h2 className="font-display text-lg sm:text-xl font-semibold">
                   Read Gmail receipts
                 </h2>
               </div>
@@ -392,19 +392,19 @@ const ConnectBank = () => {
               {gmailConnected ? (
                 <>
                   <p className="text-muted-foreground text-sm mb-2">
-                    Reading receipts from <strong className="text-foreground">{gmailEmail}</strong>, the Google account you connected.
+                    Reading receipts from <strong className="text-foreground break-all">{gmailEmail}</strong>, the Google account you connected.
                   </p>
-                  <p className="text-sm mb-6">
+                  <p className="text-sm mb-5 sm:mb-6">
                     {emailSubCount === null ? 'Checking detected subscriptions...' : `${emailSubCount} subscription(s) detected from this inbox.`}
                   </p>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                     <Button variant="outline" className="gap-2 text-success border-success/20 bg-success/5 hover:bg-success/10 hover:text-success cursor-default">
                       <CheckCircle className="w-4 h-4" />
                       Connected
                     </Button>
                     <Button 
                       variant="default"
-                      className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+                      className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 flex-1 sm:flex-initial"
                       disabled={isSyncingGmail}
                       onClick={async () => {
                         setIsSyncingGmail(true);
@@ -518,7 +518,7 @@ const ConnectBank = () => {
                   <Button 
                     size="lg" 
                     variant="outline"
-                    className="gap-2 bg-white/5 hover:bg-white/10 hover:text-white border-white/10"
+                    className="w-full sm:w-auto h-auto min-h-[44px] py-2.5 px-4 sm:px-8 whitespace-normal text-center gap-2 bg-white/5 hover:bg-white/10 hover:text-white border-white/10"
                     onClick={async () => {
                       try {
                         const res = await fetch('/api/auth/google/url', { credentials: 'include' });
@@ -549,14 +549,14 @@ const ConnectBank = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="glass-card p-6 mb-8 flex items-start gap-4"
+          className="glass-card p-4 sm:p-6 mb-6 sm:mb-8 flex items-start gap-3.5 sm:gap-4"
         >
-          <div className="w-12 h-12 rounded-xl bg-success/10 flex items-center justify-center shrink-0">
-            <Shield className="w-6 h-6 text-success" />
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-success/10 flex items-center justify-center shrink-0">
+            <Shield className="w-5 h-5 sm:w-6 sm:h-6 text-success" />
           </div>
           <div className="min-w-0">
-            <h3 className="font-display text-lg font-semibold mb-1">Bank-Grade Security</h3>
-            <p className="text-muted-foreground text-sm">
+            <h3 className="font-display text-base sm:text-lg font-semibold mb-1">Bank-Grade Security</h3>
+            <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
               Your connection is secured by Quiltt, an open-banking platform trusted by
               thousands of apps. We use AES-256 encryption and never store your banking
               credentials. Subpilot has read-only access - we cannot move money.
@@ -693,13 +693,13 @@ const ConnectBank = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="glass-card p-8 mb-8"
+          className="glass-card p-5 sm:p-8 mb-6 sm:mb-8"
         >
           <div className="flex items-start justify-between gap-6">
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 w-full">
               <div className="flex items-center gap-2 mb-2">
-                <Zap className="w-5 h-5 text-primary" />
-                <h2 className="font-display text-xl font-semibold">
+                <Zap className="w-5 h-5 text-primary shrink-0" />
+                <h2 className="font-display text-lg sm:text-xl font-semibold">
                   {connectedItems.length > 0 ? 'Add Another Account' : 'Get Started'}
                 </h2>
               </div>
@@ -727,7 +727,7 @@ const ConnectBank = () => {
                   Connecting your bank and scanning transactions...
                 </div>
               ) : (
-                <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex flex-col sm:flex-row gap-3 [&>*]:w-full sm:[&>*]:w-auto">
                   {sessionToken && CONNECTOR_ID ? (
                     <QuilttAuthProvider token={sessionToken}>
                       <QuilttButton
@@ -739,14 +739,14 @@ const ConnectBank = () => {
                         }}
                         onExit={() => setError(null)}
                       >
-                        <Button size="lg" className="gap-2" id="quiltt-connect-button">
+                        <Button size="lg" className="w-full sm:w-auto gap-2 px-5 sm:px-8" id="quiltt-connect-button">
                           <Landmark className="w-4 h-4" />
                           Connect US/UK Bank
                         </Button>
                       </QuilttButton>
                     </QuilttAuthProvider>
                   ) : (
-                    <Button size="lg" disabled className="gap-2">
+                    <Button size="lg" disabled className="w-full sm:w-auto gap-2 px-5 sm:px-8">
                       <Loader2 className="w-4 h-4 animate-spin" />
                       Loading US/UK...
                     </Button>
