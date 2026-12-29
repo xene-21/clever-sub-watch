@@ -1,11 +1,14 @@
 import { Router } from 'express';
+import crypto from 'crypto';
 import { AuthRequest, extractAuthToken, verifySessionToken } from '../middleware/auth';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma';
+import { generateOtpCode, hashOtpCode, sendOtpEmail } from '../lib/emailOtp';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
 
 // Signup
 router.post('/signup', async (req, res) => {
@@ -103,6 +106,130 @@ router.post('/login', async (req, res) => {
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Send Email OTP via Resend
+router.post('/otp/send', async (req, res) => {
+  try {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const purpose = req.body?.purpose === 'signup' ? 'signup' : 'login';
+
+    if (!EMAIL_REGEX.test(rawEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    // Cooldown: prevent spamming OTP requests within 45 seconds
+    const recent = await prisma.otpCode.findFirst({
+      where: {
+        email: rawEmail,
+        purpose,
+        createdAt: { gt: new Date(Date.now() - 45 * 1000) },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (recent) {
+      return res.status(429).json({ error: 'Please wait a moment before requesting another code.' });
+    }
+
+    const code = generateOtpCode();
+    const codeHash = hashOtpCode(rawEmail, code);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await prisma.otpCode.deleteMany({ where: { email: rawEmail, purpose } });
+    await prisma.otpCode.create({
+      data: { email: rawEmail, codeHash, purpose, expiresAt },
+    });
+
+    await sendOtpEmail(rawEmail, code);
+
+    res.json({ message: 'Verification code sent.', expiresInSeconds: 600 });
+  } catch (error) {
+    console.error('OTP send error:', error);
+    res.status(500).json({
+      error: error instanceof Error ? error.message : 'Failed to send verification code',
+    });
+  }
+});
+
+// Verify Email OTP and issue session token
+router.post('/otp/verify', async (req, res) => {
+  try {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const purpose = req.body?.purpose === 'signup' ? 'signup' : 'login';
+
+    if (!EMAIL_REGEX.test(rawEmail) || !/^\d{6}$/.test(code)) {
+      return res.status(400).json({ error: 'Enter a valid email and 6-digit code.' });
+    }
+
+    const record = await prisma.otpCode.findFirst({
+      where: { email: rawEmail, purpose },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!record || record.expiresAt < new Date()) {
+      return res.status(400).json({ error: 'Code expired or invalid. Please request a new one.' });
+    }
+
+    if (record.attempts >= 5) {
+      await prisma.otpCode.delete({ where: { id: record.id } });
+      return res.status(429).json({ error: 'Too many incorrect attempts. Please request a new code.' });
+    }
+
+    const expectedHash = hashOtpCode(rawEmail, code);
+    const valid = crypto.timingSafeEqual(
+      Buffer.from(record.codeHash, 'hex'),
+      Buffer.from(expectedHash, 'hex')
+    );
+
+    if (!valid) {
+      await prisma.otpCode.update({
+        where: { id: record.id },
+        data: { attempts: { increment: 1 } },
+      });
+      return res.status(401).json({ error: 'Incorrect verification code.' });
+    }
+
+    await prisma.otpCode.deleteMany({ where: { email: rawEmail, purpose } });
+
+    let user = await prisma.user.findUnique({ where: { email: rawEmail } });
+    if (!user) {
+      const displayName = name || rawEmail.split('@')[0];
+      const randomPasswordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+      user = await prisma.user.create({
+        data: {
+          name: displayName,
+          email: rawEmail,
+          passwordHash: randomPasswordHash,
+          emailVerifiedAt: new Date(),
+        },
+      });
+    } else if (!user.emailVerifiedAt) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { emailVerifiedAt: new Date() },
+      });
+    }
+
+    const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
+    const isProd = process.env.NODE_ENV === 'production';
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    res.json({
+      message: 'Verified successfully',
+      token,
+      user: { id: user.id, name: user.name, email: user.email },
+    });
+  } catch (error) {
+    console.error('OTP verify error:', error);
+    res.status(500).json({ error: 'Failed to verify code' });
   }
 });
 
