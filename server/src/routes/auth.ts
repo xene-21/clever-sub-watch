@@ -109,14 +109,28 @@ router.post('/login', async (req, res) => {
   }
 });
 
+type OtpPurpose = 'login' | 'signup' | 'reset';
+
+function parseOtpPurpose(raw: unknown): OtpPurpose {
+  if (raw === 'signup' || raw === 'reset') return raw;
+  return 'login';
+}
+
 // Send Email OTP via Resend
 router.post('/otp/send', async (req, res) => {
   try {
     const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const purpose = req.body?.purpose === 'signup' ? 'signup' : 'login';
+    const purpose = parseOtpPurpose(req.body?.purpose);
 
     if (!EMAIL_REGEX.test(rawEmail)) {
       return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    if (purpose === 'signup') {
+      const existing = await prisma.user.findUnique({ where: { email: rawEmail } });
+      if (existing) {
+        return res.status(409).json({ error: 'Email already in use' });
+      }
     }
 
     // Cooldown: prevent spamming OTP requests within 45 seconds
@@ -130,6 +144,14 @@ router.post('/otp/send', async (req, res) => {
     });
     if (recent) {
       return res.status(429).json({ error: 'Please wait a moment before requesting another code.' });
+    }
+
+    if (purpose === 'reset') {
+      const existing = await prisma.user.findUnique({ where: { email: rawEmail } });
+      if (!existing) {
+        // Avoid exposing whether an email is registered on password reset requests.
+        return res.json({ message: 'If an account exists, a verification code has been sent.', expiresInSeconds: 600 });
+      }
     }
 
     const code = generateOtpCode();
@@ -158,10 +180,15 @@ router.post('/otp/verify', async (req, res) => {
     const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-    const purpose = req.body?.purpose === 'signup' ? 'signup' : 'login';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const purpose = parseOtpPurpose(req.body?.purpose);
 
     if (!EMAIL_REGEX.test(rawEmail) || !/^\d{6}$/.test(code)) {
       return res.status(400).json({ error: 'Enter a valid email and 6-digit code.' });
+    }
+
+    if ((purpose === 'signup' || purpose === 'reset') && password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
     }
 
     const record = await prisma.otpCode.findFirst({
@@ -195,7 +222,34 @@ router.post('/otp/verify', async (req, res) => {
     await prisma.otpCode.deleteMany({ where: { email: rawEmail, purpose } });
 
     let user = await prisma.user.findUnique({ where: { email: rawEmail } });
-    if (!user) {
+
+    if (purpose === 'signup') {
+      if (user) {
+        return res.status(409).json({ error: 'Email already in use' });
+      }
+      const displayName = name || rawEmail.split('@')[0];
+      const passwordHash = await bcrypt.hash(password, 10);
+      user = await prisma.user.create({
+        data: {
+          name: displayName,
+          email: rawEmail,
+          passwordHash,
+          emailVerifiedAt: new Date(),
+        },
+      });
+    } else if (purpose === 'reset') {
+      if (!user) {
+        return res.status(404).json({ error: 'Account not found' });
+      }
+      const passwordHash = await bcrypt.hash(password, 10);
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+        },
+      });
+    } else if (!user) {
       const displayName = name || rawEmail.split('@')[0];
       const randomPasswordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
       user = await prisma.user.create({
